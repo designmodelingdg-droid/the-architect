@@ -9,6 +9,17 @@
 
 ## 1. Visión
 
+> **Decisión del 8-dic-2026 (Dayana):** la base de datos NO es un proyecto Supabase nuevo (costaría
+> ≈ USD 10/mes adicionales). El cotizador vive en el proyecto compartido de la academia
+> (`dg-contenido-ia`, ref `wykwcbohcsqfojsgkfxp`) dentro de su **propio esquema `cotizador`**, con
+> las reglas de `references/supabase-compartido.md`: sin tocar `public`, sin triggers en
+> `auth.users`, sin `revoke` globales a `anon`, migraciones aditivas aplicadas solo con el «sí» de
+> Dayana y avisando a Patricio. Los clientes de Supabase usan `db: { schema: "cotizador" }` y el
+> esquema se expone en Settings → Data API. La tabla de personas se llama `perfiles` (no
+> `profiles`, que ya existe en `public` para la app de operaciones). El SQL real y vigente está
+> en el repo `dma-smartquote` (`supabase/migrations/0001`–`0013`, con `0013_guardar_revision.sql`
+> y `fijar_total` como RPC adicionales); este documento es el plano, el repo es la verdad.
+
 **DMA SmartQuote** es el cotizador de la consultoría de Design Modeling DG. Hoy Gabriel arma cada
 propuesta a mano: mide áreas, decide qué se contrata exactamente (diseño y cálculo, modelado desde
 planos aprobados, coordinación), elige una base de precio por partida, compara con proyectos
@@ -251,7 +262,7 @@ dma-smartquote/
 | prefijo_codigo | text | `COT` |
 | creado_en | timestamptz | |
 
-**profiles** — una fila por persona con sesión. `id` = `auth.users.id`.
+**perfiles** — una fila por persona con sesión. `id` = `auth.users.id`.
 | Campo | Tipo | Notas |
 |---|---|---|
 | id | uuid pk | referencia a `auth.users` (sin cascade: si se borra el usuario, el perfil queda inactivo) |
@@ -267,7 +278,7 @@ no crea perfil.
 | correo | text pk (lower) | |
 | organizacion_id | uuid fk | |
 | rol | text | |
-| creado_por | uuid fk profiles | |
+| creado_por | uuid fk perfiles | |
 | usada_en | timestamptz null | se marca al crear el perfil |
 
 **clientes** y **contactos** — empresas y personas.
@@ -315,7 +326,7 @@ no crea perfil.
 | modalidad | text | `consultoria` \| `diseno` \| `modelado` \| `coordinacion` \| `capacitacion` \| `mixta` |
 | estado | text | `borrador` \| `en_revision` \| `aprobada` \| `enviada` \| `aceptada` \| `rechazada` \| `vencida` |
 | revision_vigente_id | uuid fk null | la última revisión (aprobada o en curso) |
-| responsable_id | uuid fk profiles | quien la lleva en consultoría |
+| responsable_id | uuid fk perfiles | quien la lleva en consultoría |
 | proximo_seguimiento | date null | |
 | creado_por, creado_en, actualizado_en | | |
 
@@ -450,7 +461,7 @@ Claves iniciales: `margen_objetivo_pct`, `descuento_max_pct_consultor`, `vigenci
 
 ### Relaciones
 
-- organizaciones 1—N profiles, invitaciones, clientes, tarifarios, cotizaciones, antecedentes, perfiles_horas, politicas.
+- organizaciones 1—N perfiles, invitaciones, clientes, tarifarios, cotizaciones, antecedentes, perfiles_horas, politicas.
 - clientes 1—N contactos; cotizaciones N—1 clientes y contactos.
 - cotizaciones 1—N revisiones; `revision_vigente_id` apunta a la última.
 - revisiones 1—N areas, partidas, ajustes, hitos, costos_partida, documentos, seguimientos.
@@ -460,8 +471,10 @@ Claves iniciales: `margen_objetivo_pct`, `descuento_max_pct_consultor`, `vigenci
 ### SQL completo
 
 ```sql
--- 0001_organizaciones_perfiles.sql
-set search_path = public;
+-- 0001_esquema_organizaciones_perfiles.sql
+create schema if not exists cotizador;
+set search_path = cotizador, public;
+-- Esta app vive en su propio esquema del proyecto Supabase COMPARTIDO de la academia.
 create extension if not exists pgcrypto;
 
 create table organizaciones (
@@ -479,7 +492,7 @@ create table organizaciones (
   creado_en             timestamptz not null default now()
 );
 
-create table profiles (
+create table perfiles (
   id              uuid primary key references auth.users(id),
   organizacion_id uuid not null references organizaciones(id),
   nombre          text not null default '',
@@ -489,51 +502,51 @@ create table profiles (
   activo          boolean not null default true,
   creado_en       timestamptz not null default now()
 );
-create unique index profiles_correo_idx on profiles (lower(correo));
+create unique index perfiles_correo_idx on perfiles (lower(correo));
 
 create table invitaciones (
   correo          text primary key check (correo = lower(correo) and correo ~ '^[^@]+@[^@]+$'),
   organizacion_id uuid not null references organizaciones(id),
   rol             text not null check (rol in ('aprobador','consultor')),
-  creado_por      uuid references profiles(id),
+  creado_por      uuid references perfiles(id),
   creado_en       timestamptz not null default now(),
   usada_en        timestamptz
 );
 
 -- 0002_funciones_seguridad.sql
-set search_path = public;
+set search_path = cotizador, public;
 
 create or replace function organizacion_actual() returns uuid
-language sql stable security definer set search_path = public as $$
-  select organizacion_id from profiles where id = auth.uid() and activo
+language sql stable security definer set search_path = cotizador, public as $$
+  select organizacion_id from perfiles where id = auth.uid() and activo
 $$;
 
 create or replace function es_aprobador() returns boolean
-language sql stable security definer set search_path = public as $$
-  select coalesce((select rol = 'aprobador' from profiles where id = auth.uid() and activo), false)
+language sql stable security definer set search_path = cotizador, public as $$
+  select coalesce((select rol = 'aprobador' from perfiles where id = auth.uid() and activo), false)
 $$;
 
 create or replace function es_del_equipo() returns boolean
-language sql stable security definer set search_path = public as $$
-  select exists (select 1 from profiles where id = auth.uid() and activo)
+language sql stable security definer set search_path = cotizador, public as $$
+  select exists (select 1 from perfiles where id = auth.uid() and activo)
 $$;
 
 -- La llama /auth/callback con la sesión recién creada. Crea el perfil SOLO si el
 -- correo está invitado. No hay trigger en auth.users.
-create or replace function activar_perfil() returns profiles
-language plpgsql security definer set search_path = public as $$
+create or replace function activar_perfil() returns perfiles
+language plpgsql security definer set search_path = cotizador, public as $$
 declare
   u auth.users%rowtype;
   inv invitaciones%rowtype;
-  p profiles%rowtype;
+  p perfiles%rowtype;
 begin
   select * into u from auth.users where id = auth.uid();
   if u.id is null then raise exception 'sin sesión'; end if;
-  select * into p from profiles where id = u.id;
+  select * into p from perfiles where id = u.id;
   if p.id is not null then return p; end if;
   select * into inv from invitaciones where correo = lower(u.email) and usada_en is null;
   if inv.correo is null then raise exception 'no_invitado'; end if;
-  insert into profiles (id, organizacion_id, nombre, correo, foto, rol)
+  insert into perfiles (id, organizacion_id, nombre, correo, foto, rol)
   values (u.id, inv.organizacion_id,
           coalesce(u.raw_user_meta_data->>'full_name', u.email),
           lower(u.email), u.raw_user_meta_data->>'avatar_url', inv.rol)
@@ -545,7 +558,7 @@ revoke all on function activar_perfil() from public;
 grant execute on function activar_perfil() to authenticated;
 
 -- 0003_clientes.sql
-set search_path = public;
+set search_path = cotizador, public;
 create table clientes (
   id                    uuid primary key default gen_random_uuid(),
   organizacion_id       uuid not null default organizacion_actual() references organizaciones(id),
@@ -556,7 +569,7 @@ create table clientes (
   direccion             text not null default '',
   notas                 text not null default '',
   activo                boolean not null default true,
-  creado_por            uuid not null default auth.uid() references profiles(id),
+  creado_por            uuid not null default auth.uid() references perfiles(id),
   creado_en             timestamptz not null default now(),
   actualizado_en        timestamptz not null default now()
 );
@@ -574,7 +587,7 @@ create table contactos (
 create index contactos_cliente_idx on contactos (cliente_id);
 
 -- 0004_tarifarios.sql
-set search_path = public;
+set search_path = cotizador, public;
 create table tarifarios (
   id              uuid primary key default gen_random_uuid(),
   organizacion_id uuid not null default organizacion_actual() references organizaciones(id),
@@ -582,7 +595,7 @@ create table tarifarios (
   nombre          text not null,
   estado          text not null default 'borrador' check (estado in ('borrador','publicado','retirado')),
   notas           text not null default '',
-  publicado_por   uuid references profiles(id),
+  publicado_por   uuid references perfiles(id),
   publicado_en    timestamptz,
   creado_en       timestamptz not null default now(),
   unique (organizacion_id, version)
@@ -602,7 +615,7 @@ create table tarifas (
 );
 
 -- 0005_cotizaciones_revisiones.sql
-set search_path = public;
+set search_path = cotizador, public;
 create table cotizaciones (
   id                   uuid primary key default gen_random_uuid(),
   organizacion_id      uuid not null default organizacion_actual() references organizaciones(id),
@@ -615,9 +628,9 @@ create table cotizaciones (
   estado               text not null default 'borrador' check (estado in
     ('borrador','en_revision','aprobada','enviada','aceptada','rechazada','vencida')),
   revision_vigente_id  uuid,                       -- fk diferida más abajo
-  responsable_id       uuid not null default auth.uid() references profiles(id),
+  responsable_id       uuid not null default auth.uid() references perfiles(id),
   proximo_seguimiento  date,
-  creado_por           uuid not null default auth.uid() references profiles(id),
+  creado_por           uuid not null default auth.uid() references perfiles(id),
   creado_en            timestamptz not null default now(),
   actualizado_en       timestamptz not null default now(),
   unique (organizacion_id, codigo)
@@ -651,14 +664,14 @@ create table revisiones (
   entrada                 jsonb not null default '{}',
   resultado               jsonb not null default '{}',
   incompleta              boolean not null default true,
-  enviada_a_revision_por  uuid references profiles(id),
+  enviada_a_revision_por  uuid references perfiles(id),
   enviada_a_revision_en   timestamptz,
-  aprobada_por            uuid references profiles(id),
+  aprobada_por            uuid references perfiles(id),
   aprobada_en             timestamptz,
-  devuelta_por            uuid references profiles(id),
+  devuelta_por            uuid references perfiles(id),
   devuelta_en             timestamptz,
   devuelta_motivo         text,
-  creado_por              uuid not null default auth.uid() references profiles(id),
+  creado_por              uuid not null default auth.uid() references perfiles(id),
   creado_en               timestamptz not null default now(),
   actualizado_en          timestamptz not null default now(),
   unique (cotizacion_id, numero),
@@ -682,7 +695,7 @@ create table secuencias_codigo (
   primary key (organizacion_id, anio)
 );
 create or replace function siguiente_codigo(org uuid) returns text
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = cotizador, public as $$
 declare a int := extract(year from now() at time zone 'America/Guayaquil'); n int; p text;
 begin
   insert into secuencias_codigo (organizacion_id, anio, ultimo) values (org, a, 1)
@@ -693,7 +706,7 @@ begin
 end $$;
 
 -- 0006_partidas_ajustes_hitos.sql
-set search_path = public;
+set search_path = cotizador, public;
 create table areas (
   id          uuid primary key default gen_random_uuid(),
   revision_id uuid not null references revisiones(id) on delete cascade,
@@ -779,7 +792,7 @@ create table hitos (
 );
 
 -- 0007_costos.sql  (solo aprobador; la RLS la oculta entera)
-set search_path = public;
+set search_path = cotizador, public;
 create table perfiles_horas (
   id              uuid primary key default gen_random_uuid(),
   organizacion_id uuid not null default organizacion_actual() references organizaciones(id),
@@ -803,7 +816,7 @@ create table costos_partida (
   costo_hora   numeric(14,4) check (costo_hora is null or costo_hora >= 0),
   importe      numeric(14,2) not null check (importe >= 0),
   periodicidad text not null default 'encargo' check (periodicidad in ('encargo','mensual')),
-  creado_por   uuid not null default auth.uid() references profiles(id),
+  creado_por   uuid not null default auth.uid() references perfiles(id),
   creado_en    timestamptz not null default now()
 );
 create index costos_revision_idx on costos_partida (revision_id);
@@ -817,7 +830,7 @@ create table politicas (
 );
 
 -- 0008_antecedentes_seguimiento_documentos.sql
-set search_path = public;
+set search_path = cotizador, public;
 create table antecedentes (
   id              uuid primary key default gen_random_uuid(),
   organizacion_id uuid not null default organizacion_actual() references organizaciones(id),
@@ -848,7 +861,7 @@ create table seguimientos (
   tipo                text not null check (tipo in ('envio','contacto','aceptacion','rechazo','vencimiento','nota')),
   fecha               timestamptz not null default now(),
   canal               text check (canal is null or canal in ('correo','whatsapp','reunion','llamada','otro')),
-  responsable_id      uuid not null default auth.uid() references profiles(id),
+  responsable_id      uuid not null default auth.uid() references perfiles(id),
   nota                text not null default '',
   referencia_cliente  text,
   proximo_seguimiento date,
@@ -864,16 +877,16 @@ create table documentos (
   storage_path  text not null unique,
   sha256        text not null,
   tamano_bytes  bigint not null,
-  generado_por  uuid not null default auth.uid() references profiles(id),
+  generado_por  uuid not null default auth.uid() references perfiles(id),
   generado_en   timestamptz not null default now()
 );
 
 -- 0009_bitacora_inmutabilidad.sql
-set search_path = public;
+set search_path = cotizador, public;
 create table bitacora (
   id              bigserial primary key,
   organizacion_id uuid not null references organizaciones(id),
-  actor_id        uuid references profiles(id),
+  actor_id        uuid references perfiles(id),
   entidad         text not null,
   entidad_id      uuid,
   accion          text not null,
@@ -884,7 +897,7 @@ create index bitacora_org_idx on bitacora (organizacion_id, creado_en desc);
 
 -- Una revisión aprobada o reemplazada no cambia. Nunca. Ni con service_role.
 create or replace function revision_editable(rid uuid) returns boolean
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = cotizador, public as $$
   select estado in ('borrador','devuelta') from revisiones where id = rid
 $$;
 
@@ -930,7 +943,7 @@ create trigger revisiones_inmutables before update or delete on revisiones
 
 -- Transiciones de estado: solo por RPC, nunca por UPDATE directo desde la app.
 create or replace function enviar_a_revision(rid uuid) returns void
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = cotizador, public as $$
 declare r revisiones%rowtype; suma numeric;
 begin
   select * into r from revisiones where id = rid for update;
@@ -946,7 +959,7 @@ begin
 end $$;
 
 create or replace function aprobar_revision(rid uuid) returns void
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = cotizador, public as $$
 declare r revisiones%rowtype;
 begin
   if not es_aprobador() then raise exception 'solo_aprobador'; end if;
@@ -961,7 +974,7 @@ begin
 end $$;
 
 create or replace function devolver_revision(rid uuid, motivo text) returns void
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = cotizador, public as $$
 declare r revisiones%rowtype;
 begin
   if not es_aprobador() then raise exception 'solo_aprobador'; end if;
@@ -975,7 +988,7 @@ end $$;
 -- Nueva revisión = copia profunda de la vigente, en borrador. Los costos se copian solo
 -- si quien llama es aprobador (un consultor nunca los ve, así que tampoco los arrastra).
 create or replace function nueva_revision(cid uuid) returns uuid
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = cotizador, public as $$
 declare origen revisiones%rowtype; nuevo uuid; n int;
 begin
   select r.* into origen from revisiones r join cotizaciones c on c.id = r.cotizacion_id
@@ -1026,23 +1039,22 @@ begin
 end $$;
 
 -- 0010_rls.sql
-set search_path = public;
+set search_path = cotizador, public;
 do $$ declare t text;
 begin
-  foreach t in array array['organizaciones','profiles','invitaciones','clientes','contactos','tarifarios','tarifas',
+  foreach t in array array['organizaciones','perfiles','invitaciones','clientes','contactos','tarifarios','tarifas',
     'cotizaciones','revisiones','secuencias_codigo','areas','partidas','partida_desglose','ajustes','ajuste_partidas','hitos',
     'perfiles_horas','costos_partida','politicas','antecedentes','seguimientos','documentos','bitacora'] loop
     execute format('alter table %I enable row level security', t);
     execute format('alter table %I force row level security', t);
-    execute format('revoke all on %I from anon', t);
   end loop;
 end $$;
 
 -- Lectura por organización (equipo activo).
 create policy org_select on organizaciones for select to authenticated using (id = organizacion_actual());
 create policy org_update on organizaciones for update to authenticated using (id = organizacion_actual() and es_aprobador());
-create policy profiles_select on profiles for select to authenticated using (organizacion_id = organizacion_actual());
-create policy profiles_admin on profiles for update to authenticated using (organizacion_id = organizacion_actual() and es_aprobador());
+create policy perfiles_select on perfiles for select to authenticated using (organizacion_id = organizacion_actual());
+create policy perfiles_admin on perfiles for update to authenticated using (organizacion_id = organizacion_actual() and es_aprobador());
 create policy invitaciones_admin on invitaciones for all to authenticated
   using (organizacion_id = organizacion_actual() and es_aprobador()) with check (organizacion_id = organizacion_actual() and es_aprobador());
 
@@ -1106,7 +1118,7 @@ create policy perfiles_horas_aprobador on perfiles_horas for all to authenticate
   using (es_aprobador() and organizacion_id = organizacion_actual()) with check (es_aprobador() and organizacion_id = organizacion_actual());
 -- Consultoría obtiene los perfiles por esta función, que nunca devuelve costo_hora.
 create or replace function perfiles_horas_para_cotizar() returns table (id uuid, nombre text, tarifa_hora numeric)
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = cotizador, public as $$
   select id, nombre, tarifa_hora from perfiles_horas where organizacion_id = organizacion_actual() and activo
 $$;
 
@@ -1129,23 +1141,23 @@ create policy documentos_insert on documentos for insert to authenticated
 create policy bitacora_select on bitacora for select to authenticated using (organizacion_id = organizacion_actual());
 create policy bitacora_insert on bitacora for insert to authenticated with check (organizacion_id = organizacion_actual());
 
-grant usage on schema public to authenticated;
-grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage on schema cotizador to authenticated;  -- anon: ningún permiso (nunca se le concede nada)
+grant select, insert, update, delete on all tables in schema cotizador to authenticated;
 revoke all on secuencias_codigo from authenticated;
 grant execute on function organizacion_actual(), es_aprobador(), es_del_equipo(), siguiente_codigo(uuid),
   enviar_a_revision(uuid), aprobar_revision(uuid), devolver_revision(uuid, text), nueva_revision(uuid),
   revision_editable(uuid), perfiles_horas_para_cotizar() to authenticated;
 
 -- 0011_storage.sql
-insert into storage.buckets (id, name, public) values ('propuestas', 'propuestas', false) on conflict do nothing;
+insert into storage.buckets (id, name, public) values ('cotizador-propuestas', 'cotizador-propuestas', false) on conflict do nothing;
 -- Lectura: equipo de la organización dueña de la revisión (la ruta empieza por el slug de la organización).
 create policy propuestas_select on storage.objects for select to authenticated
-  using (bucket_id = 'propuestas' and (storage.foldername(name))[1] = (select slug from organizaciones where id = organizacion_actual()));
+  using (bucket_id = 'cotizador-propuestas' and (storage.foldername(name))[1] = (select slug from organizaciones where id = organizacion_actual()));
 create policy propuestas_insert on storage.objects for insert to authenticated
-  with check (bucket_id = 'propuestas' and (storage.foldername(name))[1] = (select slug from organizaciones where id = organizacion_actual()));
+  with check (bucket_id = 'cotizador-propuestas' and (storage.foldername(name))[1] = (select slug from organizaciones where id = organizacion_actual()));
 
 -- 0012_seed_dma.sql
-set search_path = public;
+set search_path = cotizador, public;
 insert into organizaciones (id, nombre, slug, razon_social, correo, firmante_nombre, firmante_cargo)
 values ('00000000-0000-0000-0000-000000000001', 'Design Modeling DG', 'dma', 'Design Modeling DG', 'designmodelingdg@gmail.com',
         'Ing. Gabriel Pantoja Linares', 'Director');
