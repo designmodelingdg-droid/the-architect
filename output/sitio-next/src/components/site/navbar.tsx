@@ -49,6 +49,14 @@ export function Navbar() {
                         <span className="mt-0.5 block text-[12px] leading-snug text-tinta-suave">{f.resumen}</span>
                       </Link>
                     ))}
+                    {/* Cotizador (Dayana, 10/12/2026): discreto, al pie del menú de Consultoría. */}
+                    <Link
+                      href="/cotizador"
+                      className="col-span-2 mt-1 flex items-center justify-between rounded-lg border-t border-border px-3.5 pt-3 pb-2 text-[12.5px] text-tinta-suave transition-colors hover:bg-crema hover:text-naranja-texto"
+                    >
+                      <span><span className="font-heading font-bold text-tinta">Cotizador</span> · rango aproximado del modelado BIM por m²</span>
+                      <ArrowUpRight className="size-3.5" aria-hidden />
+                    </Link>
                   </div>
                 </div>
               </div>
@@ -118,6 +126,9 @@ export function Navbar() {
                             <span className="font-heading font-bold text-naranja-texto">{f.num}/</span> {f.label}
                           </Link>
                         ))}
+                        <Link href="/cotizador" onClick={() => setOpen(false)} className="block px-4 py-2 text-[13px] text-tinta-suave">
+                          Cotizador de modelado BIM
+                        </Link>
                       </div>
                     ) : null}
                   </div>
