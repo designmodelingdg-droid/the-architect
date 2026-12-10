@@ -234,6 +234,30 @@ El formulario de contacto vive en ${BASE}/contactos#formulario y pide nombre,
 WhatsApp, correo, empresa y una descripción del proyecto.
 ${PIE}`,
 
+  cotizador: () => `# Cotizador de modelado BIM
+
+¿Cuánto cuesta el modelado BIM de un proyecto? Lo cotizamos por metro cuadrado
+de construcción. En ${BASE}/cotizador se elige el tipo de proyecto (vivienda,
+edificio de departamentos u oficinas, nave industrial u otro) y el área en m²,
+y la página muestra un rango aproximado en dólares para empezar a conversar.
+
+## Qué cambia el precio
+
+- El tipo de proyecto
+- El nivel de detalle del modelo (LOD)
+- Las disciplinas: arquitectura, estructura, instalaciones
+- Lo que se entrega: modelo BIM, planos, cantidades de obra
+- El volumen: en proyectos grandes el precio por m² baja
+
+Tanques, torres, muros y estudios especiales se cotizan a medida.
+
+## Cotización exacta
+
+El rango es una referencia, no una oferta. La cotización exacta se envía por
+escrito, con alcance, plazos y precio cerrado, después de revisar el proyecto.
+Se pide por WhatsApp (${WA}) o desde ${BASE}/contactos.
+${PIE}`,
+
   blog: () => `# Blog
 
 Sección en preparación. Mientras tanto, las preguntas técnicas sobre un
@@ -376,6 +400,7 @@ La ruta \`/${bruto}\` no existe en dgdesignmodeling.com.
 - Proyectos: ${BASE}/proyectos
 - Nosotros: ${BASE}/nosotros
 - Contacto: ${BASE}/contactos
+- Cotizador de modelado BIM: ${BASE}/cotizador
 
 ## Índices legibles por máquina
 

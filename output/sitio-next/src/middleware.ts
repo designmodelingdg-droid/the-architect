@@ -27,6 +27,7 @@ const RUTAS_MD = new Set([
   "/proyectos",
   "/nosotros",
   "/contactos",
+  "/cotizador",
   "/blog",
   "/terminos",
   "/privacidad",

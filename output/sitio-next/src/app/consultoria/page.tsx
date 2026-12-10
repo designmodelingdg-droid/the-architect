@@ -33,7 +33,7 @@ const DETALLE: Record<string, string> = {
 };
 
 const FAQ = [
-  ["¿Cuánto cuesta el modelado BIM estructural?", "Lo cotizamos por metro cuadrado de construcción. El valor por m² depende del tipo de proyecto y de lo que necesites recibir: el modelo, los planos o las cantidades. Escríbenos con el área y el tipo de proyecto, y te enviamos la cotización."],
+  ["¿Cuánto cuesta el modelado BIM estructural?", "Lo cotizamos por metro cuadrado de construcción. El valor por m² depende del tipo de proyecto y de lo que necesites recibir: el modelo, los planos o las cantidades. En dgdesignmodeling.com/cotizador puedes ver un rango aproximado según el tipo de proyecto y el área, y pedir la cotización exacta por WhatsApp."],
   ["¿Trabajan con proyectos que ya están en ejecución?", "Sí, y es más común de lo que parece. Hacemos levantamiento BIM de lo que ya está construido y modelamos lo que falta, para que el resto de la obra se coordine sobre información real y no sobre planos que ya cambiaron."],
   ["Ya tenemos un modelador interno. ¿Para qué los necesitamos?", "Modelar y coordinar son cosas distintas. Un modelador construye su disciplina; la coordinación consiste en cruzar todas las disciplinas y resolver los conflictos, con criterio estructural para decidir qué elemento cede."],
   ["¿Cuánto cuesta una consultoría BIM?", "Depende del alcance, la superficie y las disciplinas involucradas. Lo que sí es fijo: después del diagnóstico recibes una propuesta cerrada por escrito con alcance, plazos y precio. El diagnóstico no tiene costo."],
