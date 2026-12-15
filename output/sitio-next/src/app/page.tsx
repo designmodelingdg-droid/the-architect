@@ -86,8 +86,6 @@ export default function Home() {
         </div>
       </ZonaMouse>
 
-      <NovedadesInicio />
-
       <DataStrip
         items={[
           ["10+", "años de experiencia BIM del equipo"],
@@ -290,6 +288,9 @@ export default function Home() {
           </Link>
         </Reveal>
       </Section>
+
+      {/* Novedades (ofertas, eventos y noticias), abajo: Dayana, 15/12/2026 */}
+      <NovedadesInicio />
 
       <AvalesMarquee />
 
