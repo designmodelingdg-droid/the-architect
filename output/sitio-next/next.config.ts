@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+const ACADEMIA = "https://designmodelingacademy.com";
+
 const nextConfig: NextConfig = {
   /* Imágenes de ofertas y eventos que el equipo sube en la app de contenido (bucket público "novedades"). */
   images: {
@@ -51,6 +53,27 @@ const nextConfig: NextConfig = {
       { source: "/about", destination: "/nosotros", permanent: true },
       { source: "/contact", destination: "/contactos", permanent: true },
       { source: "/services", destination: "/consultoria", permanent: true },
+      /*
+       * URLs del WordPress viejo que Search Console sigue reportando como 404.
+       * 301 explícito (no 308) porque así lo pide la hoja de redirecciones.
+       * Primero las de cursos con destino propio en la academia; después los
+       * comodines. El blog nuevo está vacío, así que artículos y categorías
+       * viejas van a la portada y no a /blog.
+       */
+      ...[
+        ["/cursos/curso-especializado-etabs-analisis-estatico-no-lineal-de-estructuras-en-hormigon-armado-para-casos-reales-de-edificaciones-de-6-pisos", `${ACADEMIA}/programas/etabs-nolineal`],
+        ["/cursos/analisis-y-diseno-de-muros-de-contencion-incluido-cimentaciones-con-robot-structural-analysis", `${ACADEMIA}/programas/robot-muros`],
+        ["/cursos/cimentaciones-avanzado", `${ACADEMIA}/programas/diseno-analisis-cimentaciones`],
+        ["/lanzamientos/lanzamiento-curso-de-revit", `${ACADEMIA}/programas/curso-revit`],
+        ["/cursos/:path*", `${ACADEMIA}/programas`],
+        ["/lanzamientos/:path*", `${ACADEMIA}/programas`],
+        ["/blog/:path+", "/"],
+        ["/articulos/:path*", "/"],
+        ["/sin-categoria/:path*", "/"],
+        ["/category/:path*", "/"],
+        ["/author/:path*", "/nosotros"],
+        ["/financiero.html", "/"],
+      ].map(([source, destination]) => ({ source, destination, statusCode: 301 as const })),
     ];
   },
 };
